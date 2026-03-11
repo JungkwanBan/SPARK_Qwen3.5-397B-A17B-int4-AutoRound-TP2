@@ -1,0 +1,125 @@
+services:
+  head:
+    image: ${VLLM_IMAGE}
+    container_name: vllm-qwen3.5-397b-int4-head
+    profiles: ["head"]
+    network_mode: host
+    ipc: host
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - VLLM_USAGE_SOURCE=production
+      - TORCH_MATMUL_PRECISION=high
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      # AutoRound int4 (Marlin kernel)
+      - VLLM_MARLIN_USE_ATOMIC_ADD=1
+      # Multi-node networking (200Gbps RoCE)
+      - VLLM_HOST_IP=${HEAD_ROCE_IP}
+      - RAY_NODE_IP_ADDRESS=${HEAD_ROCE_IP}
+      - RAY_OVERRIDE_NODE_IP_ADDRESS=${HEAD_ROCE_IP}
+      - NCCL_SOCKET_IFNAME=${ROCE_IF_NAME}
+      - GLOO_SOCKET_IFNAME=${ROCE_IF_NAME}
+      - UCX_NET_DEVICES=${ROCE_IF_NAME}
+      - NCCL_IB_HCA=${IB_HCA_NAME}
+      - NCCL_IB_DISABLE=0
+      - NCCL_DEBUG=INFO
+      - RAY_DEDUP_LOGS=0
+      - RAY_memory_monitor_refresh_ms=0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    volumes:
+      - ${MODEL_PATH}:/models/Qwen3.5-397B-A17B-int4-AutoRound:ro
+      - ./.cache/vllm:/root/.cache/vllm
+      - /sys/class/infiniband:/sys/class/infiniband:ro
+    devices:
+      - /dev/infiniband:/dev/infiniband
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        ray start --head --port=${RAY_PORT} \
+          --node-ip-address=${HEAD_ROCE_IP} \
+          --dashboard-host=0.0.0.0 \
+          --disable-usage-stats
+
+        echo "Waiting for worker node to join..."
+        while true; do
+          NODE_COUNT=$$(ray status 2>/dev/null | grep -c 'node_' || echo 0)
+          if [ "$$NODE_COUNT" -ge 2 ]; then
+            echo "Worker joined! Starting vLLM..."
+            break
+          fi
+          sleep 5
+        done
+
+        vllm serve /models/Qwen3.5-397B-A17B-int4-AutoRound \
+          --served-model-name Qwen/Qwen3.5-397B-A17B-int4-AutoRound \
+          --tensor-parallel-size 2 \
+          --distributed-executor-backend ray \
+          --max-model-len ${MAX_MODEL_LEN} \
+          --max-num-seqs ${MAX_NUM_SEQS} \
+          --gpu-memory-utilization ${GPU_MEMORY_UTILIZATION} \
+          --max-num-batched-tokens ${MAX_NUM_BATCHED_TOKENS} \
+          --trust-remote-code \
+          --host 0.0.0.0 \
+          --port ${HOST_PORT} \
+          --dtype auto \
+          --kv-cache-dtype fp8 \
+          --enable-prefix-caching \
+          --reasoning-parser qwen3 \
+          --enable-auto-tool-choice \
+          --tool-call-parser qwen3_coder
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    restart: unless-stopped
+
+  worker:
+    image: ${VLLM_IMAGE}
+    container_name: vllm-qwen3.5-397b-int4-worker
+    profiles: ["worker"]
+    network_mode: host
+    ipc: host
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      # AutoRound int4 (Marlin kernel)
+      - VLLM_MARLIN_USE_ATOMIC_ADD=1
+      # Multi-node networking (200Gbps RoCE)
+      - VLLM_HOST_IP=${WORKER_ROCE_IP}
+      - RAY_NODE_IP_ADDRESS=${WORKER_ROCE_IP}
+      - RAY_OVERRIDE_NODE_IP_ADDRESS=${WORKER_ROCE_IP}
+      - NCCL_SOCKET_IFNAME=${ROCE_IF_NAME}
+      - GLOO_SOCKET_IFNAME=${ROCE_IF_NAME}
+      - UCX_NET_DEVICES=${ROCE_IF_NAME}
+      - NCCL_IB_HCA=${IB_HCA_NAME}
+      - NCCL_IB_DISABLE=0
+      - NCCL_DEBUG=INFO
+      - RAY_memory_monitor_refresh_ms=0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    volumes:
+      - ${MODEL_PATH}:/models/Qwen3.5-397B-A17B-int4-AutoRound:ro
+      - ./.cache/vllm:/root/.cache/vllm
+      - /sys/class/infiniband:/sys/class/infiniband:ro
+    devices:
+      - /dev/infiniband:/dev/infiniband
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        ray start --address=${HEAD_ROCE_IP}:${RAY_PORT} \
+          --node-ip-address=${WORKER_ROCE_IP} \
+          --block
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    restart: unless-stopped
