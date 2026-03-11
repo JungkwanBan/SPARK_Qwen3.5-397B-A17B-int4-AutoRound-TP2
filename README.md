@@ -1,5 +1,7 @@
 # Qwen3.5-397B-A17B INT4 — Dual DGX Spark TP2 Serving
 
+**[한국어](README.ko.md)** | English
+
 Distributed inference setup for **Qwen3.5-397B-A17B-int4-AutoRound** across two NVIDIA DGX Spark (GB10) nodes using vLLM with Ray-based tensor parallelism over 200Gbps RoCE.
 
 ## Hardware
@@ -23,6 +25,27 @@ Distributed inference setup for **Qwen3.5-397B-A17B-int4-AutoRound** across two 
 | Attention | FlashInfer |
 
 ## Quick Start
+
+### 0. Build the Docker Image
+
+The image is built from public repositories (NGC PyTorch, FlashInfer, vLLM nightly, CUTLASS):
+
+```bash
+docker buildx build -t vllm-spark:v020-fi064 --load .
+```
+
+Build arguments can be customized:
+
+| Argument | Default | Description |
+|---|---|---|
+| `BUILD_JOBS` | 16 | Parallel build jobs |
+| `FLASHINFER_REF` | v0.6.1 | FlashInfer git ref |
+| `CUTLASS_REF` | main | CUTLASS git ref |
+| `VLLM_VERSION` | 0.17.0rc1.dev212+gc88510083.cu130 | vLLM nightly wheel |
+| `TRANSFORMERS_VER` | 5.2.0 | Transformers version |
+| `TORCH_CUDA_ARCH_LIST` | 12.1a | Target CUDA arch (Blackwell) |
+
+The Dockerfile includes SM121 (Blackwell) patches for FlashInfer, fastsafetensors multi-node fix, Qwen3.5 MoE compatibility, and GB10-specific MoE tuning configs.
 
 ### 1. Configure Environment
 

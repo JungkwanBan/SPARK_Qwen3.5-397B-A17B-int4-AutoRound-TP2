@@ -1,5 +1,7 @@
 # Qwen3.5-397B-A17B INT4 — Dual DGX Spark TP2 서빙
 
+한국어 | **[English](README.md)**
+
 **Qwen3.5-397B-A17B-int4-AutoRound** 모델을 두 대의 NVIDIA DGX Spark (GB10) 노드에서 vLLM + Ray 기반 텐서 병렬로 분산 추론하는 구성입니다. 노드 간 200Gbps RoCE 인터커넥트를 사용합니다.
 
 ## 하드웨어
@@ -23,6 +25,27 @@
 | Attention | FlashInfer |
 
 ## 빠른 시작
+
+### 0. Docker 이미지 빌드
+
+공개 저장소(NGC PyTorch, FlashInfer, vLLM nightly, CUTLASS)에서 이미지를 빌드합니다:
+
+```bash
+docker buildx build -t vllm-spark:v020-fi064 --load .
+```
+
+빌드 인자를 커스터마이즈할 수 있습니다:
+
+| 인자 | 기본값 | 설명 |
+|---|---|---|
+| `BUILD_JOBS` | 16 | 병렬 빌드 작업 수 |
+| `FLASHINFER_REF` | v0.6.1 | FlashInfer git ref |
+| `CUTLASS_REF` | main | CUTLASS git ref |
+| `VLLM_VERSION` | 0.17.0rc1.dev212+gc88510083.cu130 | vLLM nightly wheel |
+| `TRANSFORMERS_VER` | 5.2.0 | Transformers 버전 |
+| `TORCH_CUDA_ARCH_LIST` | 12.1a | 타겟 CUDA 아키텍처 (Blackwell) |
+
+Dockerfile에는 SM121 (Blackwell) FlashInfer 패치, fastsafetensors 멀티노드 수정, Qwen3.5 MoE 호환성 패치, GB10 전용 MoE 튜닝 설정이 포함되어 있습니다.
 
 ### 1. 환경 설정
 
