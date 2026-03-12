@@ -1,5 +1,8 @@
 # Qwen3.5-397B-A17B INT4 — Dual DGX Spark TP2 Serving
 
+> **This repository has been archived and consolidated into [spark_vllm_docker](https://github.com/JungkwanBan/spark_vllm_docker).**
+> All future updates will be made in the unified repository.
+
 **[한국어](README.ko.md)** | English
 
 Distributed inference setup for **Qwen3.5-397B-A17B-int4-AutoRound** across two NVIDIA DGX Spark (GB10) nodes using vLLM with Ray-based tensor parallelism over 200Gbps RoCE.

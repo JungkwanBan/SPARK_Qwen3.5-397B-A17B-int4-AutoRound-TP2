@@ -1,5 +1,8 @@
 # Qwen3.5-397B-A17B INT4 — Dual DGX Spark TP2 서빙
 
+> **이 리포지토리는 [spark_vllm_docker](https://github.com/JungkwanBan/spark_vllm_docker)로 통합되었습니다.**
+> 향후 업데이트는 통합 리포지토리에서 진행됩니다.
+
 한국어 | **[English](README.md)**
 
 **Qwen3.5-397B-A17B-int4-AutoRound** 모델을 두 대의 NVIDIA DGX Spark (GB10) 노드에서 vLLM + Ray 기반 텐서 병렬로 분산 추론하는 구성입니다. 노드 간 200Gbps RoCE 인터커넥트를 사용합니다.
